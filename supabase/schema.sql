@@ -3,6 +3,14 @@
 
 create extension if not exists btree_gist;
 
+-- Table permissions. Row Level Security (below) still decides which rows each user sees.
+-- Without these grants, signed-in users get "permission denied for table users".
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant select on all tables in schema public to anon;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant select on tables to anon;
+
 -- ---------------------------------------------------------------------------
 -- Users: one row per auth user. Role decides which app screens they see.
 -- ---------------------------------------------------------------------------
@@ -237,3 +245,7 @@ create policy reviews_insert_customer on public.reviews for insert
 -- To make yourself an admin:
 --   update public.users set role = 'admin' where id = '<your-user-id>';
 -- ---------------------------------------------------------------------------
+
+-- Re-apply table grants now that every table exists (safe to run again).
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant select on all tables in schema public to anon;

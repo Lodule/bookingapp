@@ -7,13 +7,16 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Supabase settings come from local.properties (never committed):
+// Supabase settings come from local.properties on your machine, or from environment
+// variables in GitHub Actions (SUPABASE_URL, SUPABASE_ANON_KEY). Never committed.
 //   supabase.url=https://your-project.supabase.co
 //   supabase.anonKey=your-anon-key
 val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
+fun supabaseSetting(propKey: String, envKey: String): String =
+    localProps.getProperty(propKey) ?: System.getenv(envKey) ?: ""
 
 android {
     namespace = "com.bookingapp.akright"
@@ -26,8 +29,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        buildConfigField("String", "SUPABASE_URL", "\"${localProps.getProperty("supabase.url", "")}\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${localProps.getProperty("supabase.anonKey", "")}\"")
+        buildConfigField("String", "SUPABASE_URL", "\"${supabaseSetting("supabase.url", "SUPABASE_URL")}\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${supabaseSetting("supabase.anonKey", "SUPABASE_ANON_KEY")}\"")
     }
 
     buildTypes {
