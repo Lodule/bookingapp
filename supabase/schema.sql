@@ -143,6 +143,39 @@ language sql stable security definer set search_path = public as $$
     and b.ends_at > p_from;
 $$;
 
+-- Analytics for the admin screen. Admins only: anyone else gets an error.
+create or replace function public.admin_stats()
+returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Admins only';
+  end if;
+
+  return json_build_object(
+    'customers', (select count(*) from public.users where role = 'customer'),
+    'providers_pending', (select count(*) from public.providers where status = 'pending'),
+    'providers_approved', (select count(*) from public.providers where status = 'approved'),
+    'bookings_total', (select count(*) from public.bookings),
+    'bookings_by_status', (
+      select coalesce(json_object_agg(s.status, s.n), '{}'::json)
+      from (select status, count(*) as n from public.bookings group by status) s
+    ),
+    'bookings_last_7_days', (
+      select coalesce(json_agg(json_build_object('day', d.day, 'count', d.n) order by d.day), '[]'::json)
+      from (
+        select to_char(date_trunc('day', b.starts_at at time zone 'Africa/Kampala'), 'YYYY-MM-DD') as day,
+               count(*) as n
+        from public.bookings b
+        where b.starts_at >= now() - interval '7 days'
+        group by 1
+      ) d
+    ),
+    'reviews', (select count(*) from public.reviews),
+    'avg_rating', (select round(avg(rating)::numeric, 2) from public.reviews)
+  );
+end $$;
+
 -- Create a users row automatically when someone signs up.
 -- Only 'customer' or 'provider' can be chosen at signup. Admins are set manually in SQL.
 create or replace function public.handle_new_user()

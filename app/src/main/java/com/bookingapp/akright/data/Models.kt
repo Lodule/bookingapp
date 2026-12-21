@@ -83,6 +83,22 @@ data class NewBooking(
 data class BookingIdRef(val booking_id: String)
 
 @Serializable
+data class DayCount(val day: String, val count: Int)
+
+/** Returned by the admin_stats database function. Admins only. */
+@Serializable
+data class AdminStats(
+    val customers: Int = 0,
+    val providers_pending: Int = 0,
+    val providers_approved: Int = 0,
+    val bookings_total: Int = 0,
+    val bookings_by_status: Map<String, Int> = emptyMap(),
+    val bookings_last_7_days: List<DayCount> = emptyList(),
+    val reviews: Int = 0,
+    val avg_rating: Double? = null,
+)
+
+@Serializable
 data class NewReview(
     val booking_id: String,
     val customer_id: String,

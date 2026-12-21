@@ -42,6 +42,7 @@ private sealed interface Stage {
     data object SignedOut : Stage
     data object Customer : Stage
     data object Provider : Stage
+    data object Admin : Stage
     data class Failed(val message: String) : Stage
 }
 
@@ -61,10 +62,14 @@ fun AppRoot() {
 
     LaunchedEffect(version) {
         stage = try {
-            when {
-                !Repo.isSignedIn() -> Stage.SignedOut
-                Repo.myRole() == "provider" -> Stage.Provider
-                else -> Stage.Customer
+            if (!Repo.isSignedIn()) {
+                Stage.SignedOut
+            } else {
+                when (Repo.myRole()) {
+                    "provider" -> Stage.Provider
+                    "admin" -> Stage.Admin
+                    else -> Stage.Customer
+                }
             }
         } catch (e: Exception) {
             Stage.Failed(friendlyError(e))
@@ -88,6 +93,13 @@ fun AppRoot() {
         })
 
         Stage.Provider -> ProviderHome(onSignOut = {
+            scope.launch {
+                Repo.signOut()
+                version++
+            }
+        })
+
+        Stage.Admin -> AdminHome(onSignOut = {
             scope.launch {
                 Repo.signOut()
                 version++

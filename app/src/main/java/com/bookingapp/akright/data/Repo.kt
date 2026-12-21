@@ -103,6 +103,24 @@ object Repo {
         if (rows.isNotEmpty()) supabase.from("working_hours").insert(rows)
     }
 
+    // ---- Admin ------------------------------------------------------------
+
+    suspend fun adminStats(): AdminStats = supabase.postgrest.rpc("admin_stats")
+        .decodeSingle<AdminStats>()
+
+    suspend fun providersWithStatus(status: String): List<Provider> = supabase.from("providers")
+        .select {
+            filter { eq("status", status) }
+            order("shop_name", Order.ASCENDING)
+        }
+        .decodeList<Provider>()
+
+    suspend fun setProviderStatus(providerId: String, status: String) {
+        supabase.from("providers").update({ set("status", status) }) {
+            filter { eq("id", providerId) }
+        }
+    }
+
     // ---- Bookings ---------------------------------------------------------
 
     /** Taken slots for one shop on one day. Customers can't see other people's bookings directly. */
