@@ -42,8 +42,18 @@ object Repo {
         return isSignedIn()
     }
 
+    /** Never fails: signing out should always leave the user on the sign-in screen. */
     suspend fun signOut() {
-        supabase.auth.signOut()
+        try {
+            supabase.auth.signOut()
+        } catch (_: Exception) {
+            // The session may already be gone (for example after deleting the account).
+        }
+    }
+
+    /** Deletes the signed-in user's account and all of their data. This cannot be undone. */
+    suspend fun deleteMyAccount() {
+        supabase.postgrest.rpc("delete_my_account")
     }
 
     suspend fun myRole(): String? = supabase.from("users")
@@ -189,5 +199,37 @@ object Repo {
 
     suspend fun addReview(review: NewReview) {
         supabase.from("reviews").insert(review)
+    }
+
+    /** Latest reviews for one shop, visible to everyone. */
+    suspend fun reviewsFor(providerId: String): List<Review> = supabase.from("reviews")
+        .select {
+            filter { eq("provider_id", providerId) }
+            order("created_at", Order.DESCENDING)
+            limit(20)
+        }
+        .decodeList<Review>()
+
+    /** Reports one review. A user can report a review once. */
+    suspend fun reportReview(reviewId: String, reason: String?) {
+        supabase.from("review_reports").insert(NewReport(reviewId, userId(), reason))
+    }
+
+    // ---- Moderation (admins) ----------------------------------------------
+
+    suspend fun reportsForAdmin(): List<ReportRow> = supabase.from("review_reports")
+        .select(Columns.raw("id,reason,created_at,reviews(id,rating,comment)")) {
+            order("created_at", Order.DESCENDING)
+        }
+        .decodeList<ReportRow>()
+
+    /** Removes the review. Its reports are removed with it. */
+    suspend fun deleteReview(reviewId: String) {
+        supabase.from("reviews").delete { filter { eq("id", reviewId) } }
+    }
+
+    /** Keeps the review and removes the report. */
+    suspend fun dismissReport(reportId: String) {
+        supabase.from("review_reports").delete { filter { eq("id", reportId) } }
     }
 }

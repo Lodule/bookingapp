@@ -282,3 +282,49 @@ create policy reviews_insert_customer on public.reviews for insert
 -- Re-apply table grants now that every table exists (safe to run again).
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant select on all tables in schema public to anon;
+
+-- ---------------------------------------------------------------------------
+-- Account deletion (required by Google Play for apps with accounts).
+-- Deleting the auth user cascades to public.users, providers, services, hours,
+-- bookings, and reviews.
+-- ---------------------------------------------------------------------------
+create or replace function public.delete_my_account()
+returns void
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in';
+  end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+
+revoke execute on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Review reports and moderation
+-- ---------------------------------------------------------------------------
+create table if not exists public.review_reports (
+  id          uuid primary key default gen_random_uuid(),
+  review_id   uuid not null references public.reviews(id) on delete cascade,
+  reporter_id uuid not null references public.users(id) on delete cascade,
+  reason      text,
+  created_at  timestamptz not null default now(),
+  unique (review_id, reporter_id)
+);
+
+alter table public.review_reports enable row level security;
+
+-- Any signed-in user can report a review, as themselves. Only admins read reports.
+create policy review_reports_insert_own on public.review_reports for insert
+  with check (reporter_id = auth.uid());
+create policy review_reports_select_admin on public.review_reports for select
+  using (public.is_admin());
+create policy review_reports_delete_admin on public.review_reports for delete
+  using (public.is_admin());
+
+-- Admins can remove reviews that break the rules.
+create policy reviews_delete_admin on public.reviews for delete
+  using (public.is_admin());
+
+grant select, insert, delete on public.review_reports to authenticated;

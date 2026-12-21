@@ -71,7 +71,7 @@ fun ProviderHome(onSignOut: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Shop dashboard", style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = onSignOut) { Text("Sign out") }
+            AccountButtons(onSignOut)
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 

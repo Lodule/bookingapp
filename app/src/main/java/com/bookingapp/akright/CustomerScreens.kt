@@ -124,7 +124,7 @@ fun ShopList(onOpen: (Provider) -> Unit, onSignOut: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Akright City", style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = onSignOut) { Text("Sign out") }
+            AccountButtons(onSignOut)
         }
         OutlinedTextField(
             value = query,
@@ -284,6 +284,55 @@ fun ShopDetail(shop: Provider, onBack: () -> Unit, onBooked: () -> Unit) {
             "The shop confirms your request. Pay the shop when you visit.",
             style = MaterialTheme.typography.bodySmall,
         )
+
+        ReviewsSection(providerId = shop.id)
+    }
+}
+
+@Composable
+fun ReviewsSection(providerId: String) {
+    val scope = rememberCoroutineScope()
+    var reviews by remember { mutableStateOf<List<com.bookingapp.akright.data.Review>>(emptyList()) }
+    var reportedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(providerId, reloadKey) {
+        try {
+            reviews = Repo.reviewsFor(providerId)
+        } catch (e: Exception) {
+            message = friendlyError(e)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Reviews", style = MaterialTheme.typography.titleSmall)
+        if (reviews.isEmpty()) Text("No reviews yet. Reviews appear after a completed visit.")
+        reviews.forEach { review ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${review.rating} ★", style = MaterialTheme.typography.titleSmall)
+                    review.comment?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    if (review.id in reportedIds) {
+                        Text("Reported. Thank you.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        TextButton(onClick = {
+                            scope.launch {
+                                try {
+                                    Repo.reportReview(review.id, reason = null)
+                                    reportedIds = reportedIds + review.id
+                                    message = "Thanks. We will review it."
+                                } catch (e: Exception) {
+                                    // A review can only be reported once per user.
+                                    message = if (e.message?.contains("duplicate") == true) "You already reported this review." else friendlyError(e)
+                                }
+                            }
+                        }) { Text("Report review") }
+                    }
+                }
+            }
+        }
+        message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
@@ -313,7 +362,7 @@ fun MyBookings(refreshKey: Int, onSignOut: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("My bookings", style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = onSignOut) { Text("Sign out") }
+            AccountButtons(onSignOut)
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (loading) CircularProgressIndicator()

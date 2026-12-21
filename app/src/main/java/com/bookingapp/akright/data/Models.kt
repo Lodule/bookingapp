@@ -83,6 +83,28 @@ data class NewBooking(
 data class BookingIdRef(val booking_id: String)
 
 @Serializable
+data class Review(
+    val id: String,
+    val rating: Int,
+    val comment: String? = null,
+    val created_at: Instant? = null,
+)
+
+@Serializable
+data class ReviewRef(val id: String, val rating: Int, val comment: String? = null)
+
+@Serializable
+data class ReportRow(
+    val id: String,
+    val reason: String? = null,
+    val created_at: Instant? = null,
+    val reviews: ReviewRef? = null,
+)
+
+@Serializable
+data class NewReport(val review_id: String, val reporter_id: String, val reason: String? = null)
+
+@Serializable
 data class DayCount(val day: String, val count: Int)
 
 /** Returned by the admin_stats database function. Admins only. */

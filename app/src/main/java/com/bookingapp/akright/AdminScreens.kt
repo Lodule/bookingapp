@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.bookingapp.akright.data.AdminStats
 import com.bookingapp.akright.data.Provider
+import com.bookingapp.akright.data.ReportRow
 import com.bookingapp.akright.data.Repo
 import kotlinx.coroutines.launch
 
@@ -46,14 +47,80 @@ fun AdminHome(onSignOut: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Admin", style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = onSignOut) { Text("Sign out") }
+            AccountButtons(onSignOut)
         }
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Analytics") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Shops") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Reports") })
         }
         Spacer(Modifier.height(12.dp))
-        if (tab == 0) AnalyticsPanel() else ShopApprovals()
+        when (tab) {
+            0 -> AnalyticsPanel()
+            1 -> ShopApprovals()
+            else -> ReportsPanel()
+        }
+    }
+}
+
+@Composable
+private fun ReportsPanel() {
+    val scope = rememberCoroutineScope()
+    var reports by remember { mutableStateOf<List<ReportRow>>(emptyList()) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(reloadKey) {
+        try {
+            reports = Repo.reportsForAdmin()
+            error = null
+        } catch (e: Exception) {
+            error = friendlyError(e)
+        }
+    }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+        item { Text("Reported reviews (${reports.size})", style = MaterialTheme.typography.titleSmall) }
+        if (reports.isEmpty()) item { Text("No reports. Nice work.") }
+        items(reports, key = { it.id }) { report ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val review = report.reviews
+                    if (review == null) {
+                        Text("This review was already removed.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("${review.rating} ★", style = MaterialTheme.typography.titleSmall)
+                        Text(review.comment ?: "(no comment)", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    report.reason?.let { Text("Reason: $it", style = MaterialTheme.typography.bodySmall) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (review != null) {
+                            Button(onClick = {
+                                scope.launch {
+                                    try {
+                                        Repo.deleteReview(review.id)
+                                        reloadKey++
+                                    } catch (e: Exception) {
+                                        error = friendlyError(e)
+                                    }
+                                }
+                            }) { Text("Remove review") }
+                        }
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                try {
+                                    Repo.dismissReport(report.id)
+                                    reloadKey++
+                                } catch (e: Exception) {
+                                    error = friendlyError(e)
+                                }
+                            }
+                        }) { Text("Keep review") }
+                    }
+                }
+            }
+        }
     }
 }
 

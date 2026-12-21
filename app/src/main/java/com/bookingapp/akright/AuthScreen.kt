@@ -73,7 +73,7 @@ fun AuthScreen(onSignedIn: () -> Unit) {
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Password (at least 6 characters)") },
+            label = { Text("Password (at least 8 characters)") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -91,7 +91,7 @@ fun AuthScreen(onSignedIn: () -> Unit) {
         info?.let { Text(it) }
 
         Button(
-            enabled = !busy && email.isNotBlank() && password.length >= 6 && (!signUpMode || name.isNotBlank()),
+            enabled = !busy && email.isNotBlank() && password.length >= 8 && (!signUpMode || name.isNotBlank()),
             onClick = {
                 scope.launch {
                     busy = true

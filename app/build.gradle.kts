@@ -20,12 +20,13 @@ fun supabaseSetting(propKey: String, envKey: String): String =
 
 android {
     namespace = "com.bookingapp.akright"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.bookingapp.akright"
         minSdk = 26
-        targetSdk = 35
+        // Google Play requires new apps to target Android 16 (API 36) or higher.
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
 
